@@ -1,0 +1,88 @@
+Good — migrate CLI and Docker are both already installed. Docker-compose file is written at docker-compose.yml. One thing worth flagging first: layered-social has no migration files or DB schema of its own — it's a layered-architecture refactor of the sibling social project, and its domain.User/Post/Comment/Role types match that project's existing schema exactly. So we'll spin up a fresh Postgres here but run the existing migrations from ../cmd/migrate/migrations against it.
+
+Here's the full path to get everything running:
+
+1. Start Postgres + Redis + both GUIs
+
+
+cd /Users/moizusman/code/tiago-udemy/social/layered-social
+docker compose up -d
+This gives you:
+
+Postgres on localhost:5432 (db socialnetwork, user admin, password adminpassword — matches your .env's DB_ADDR already, no changes needed)
+Redis on localhost:6379
+Adminer (Postgres GUI) at http://localhost:8082 — login with System=PostgreSQL, Server=db... actually from your browser use Server=localhost, Username=admin, Password=adminpassword, Database=socialnetwork
+Redis Commander (Redis GUI) at http://localhost:8081 — pre-wired, no login needed
+(Ports 8081/8082 were picked deliberately to avoid clashing with your API, which defaults to :8080.)
+
+2. Run the schema migrations against the new DB
+
+
+migrate -path=../cmd/migrate/migrations -database="postgres://admin:adminpassword@localhost/socialnetwork?sslmode=disable" up
+That creates roles, users, posts, comments, followers, user_invitations, plus all the indexes.
+
+3. Turn Redis caching on (optional, currently off)
+Your .env has REDIS_ENABLED=false. Flip it to true if you want to actually exercise the RedisStore path we discussed earlier:
+
+
+REDIS_ENABLED=true
+4. Run the app
+
+
+go run ./cmd/api
+On boot it'll: connect to Postgres (fatal-exits if unreachable, per main.go:45-48), connect to Redis if enabled, and listen on :8080.
+
+5. Sanity check
+
+
+curl localhost:8080/v1/health
+Should return {"data":{"status":"ok",...}}.
+
+One real gap to know about: registerUserHandler's registration flow fatal-exits at boot if MAILTRAP_API_KEY is empty (config.go, enforced in main.go). If you want to actually register a user end-to-end, you'll need a Mailtrap API key in .env — otherwise the app won't even start. Want me to check your current .env for that, or point you to get a free Mailtrap sandbox key?
+
+can you bring those needed files here?
+Bash
+IN
+ls /Users/moizusman/code/tiago-udemy/social/cmd/migrate/migrations | wc -l
+mkdir -p /Users/moizusman/code/tiago-udemy/social/layered-social/cmd/migrate/migrations
+cp /Users/moizusman/code/tiago-udemy/social/cmd/migrate/migrations/*.sql /Users/moizusman/code/tiago-udemy/social/layered-social/cmd/migrate/migrations/
+ls /Users/moizusman/code/tiago-udemy/social/layered-social/cmd/migrate/migrations/
+
+OUT
+      26
+000001_create_users.down.sql
+000001_create_users.up.sql
+000002_posts_create.down.sql
+000002_posts_create.up.sql
+000003_alter_post_table.down.sql
+000003_alter_post_table.up.sql
+000004_alter_posts_with_tags_updated.down.sql
+000004_alter_posts_with_tags_updated.up.sql
+000005_add_comments.down.sql
+000005_add_comments.up.sql
+000006_add_version_posts.down.sql
+000006_add_version_posts.up.sql
+000007_add_followers_table.down.sql
+000007_add_followers_table.up.sql
+000008_add_indexes.down.sql
+000008_add_indexes.up.sql
+000009_add_invitation.down.sql
+000009_add_invitation.up.sql
+000010_add_activated_to_user.down.sql
+000010_add_activated_to_user.up.sql
+000011_add_expiry_to_invitations.down.sql
+000011_add_expiry_to_invitations.up.sql
+000012_add_roles_table.down.sql
+000012_add_roles_table.up.sql
+000013_alter_users_with_roles.down.sql
+000013_alter_users_with_roles.up.sql
+Copied all 13 migrations (26 up/down files) into layered-social/cmd/migrate/migrations/ — the project is now self-contained, no more reaching into the sibling repo.
+
+Updated command for step 2 (path is now local):
+
+
+migrate -path=cmd/migrate/migrations -database="postgres://admin:adminpassword@localhost/socialnetwork?sslmode=disable" up
+Two things I deliberately left out, since they weren't strictly needed for what you asked to get running — say the word if you want either:
+
+cmd/migrate/seed/main.go from the sibling project (generates 100 fake users/200 posts/500 comments for local dev data)
+A Makefile with migrate-up/migrate-down/seed targets, so you don't have to retype the migrate command by hand each time
