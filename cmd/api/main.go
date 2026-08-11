@@ -7,6 +7,7 @@ import (
 	"github.com/moizusmancs/gosocial/internal/domain"
 	"github.com/moizusmancs/gosocial/internal/platform/cache"
 	"github.com/moizusmancs/gosocial/internal/platform/db"
+	"github.com/moizusmancs/gosocial/internal/platform/password"
 	"github.com/moizusmancs/gosocial/internal/platform/ratelimiter"
 	"go.uber.org/zap"
 )
@@ -41,6 +42,7 @@ func main(){
 
 	rateLimiter := ratelimiter.NewFixedWindow(cfg.RateLimit.RequestsPerWindow, cfg.RateLimit.Window)
 
+	hasher := password.NewBcryptHasher()
 	
 
 

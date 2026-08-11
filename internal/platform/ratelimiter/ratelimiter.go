@@ -1,3 +1,4 @@
+// Package ratelimiter provides a per-key fixed-window request limiter.
 package ratelimiter
 
 import (
