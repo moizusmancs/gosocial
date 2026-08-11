@@ -1,9 +1,13 @@
 package main
 
 import (
-	"github.com/moizusmancs/social/internal/config"
-	"github.com/moizusmancs/social/internal/platform/cache"
-	"github.com/moizusmancs/social/internal/platform/db"
+	"time"
+
+	"github.com/moizusmancs/gosocial/internal/config"
+	"github.com/moizusmancs/gosocial/internal/domain"
+	"github.com/moizusmancs/gosocial/internal/platform/cache"
+	"github.com/moizusmancs/gosocial/internal/platform/db"
+	"github.com/moizusmancs/gosocial/internal/platform/ratelimiter"
 	"go.uber.org/zap"
 )
 
@@ -27,7 +31,17 @@ func main(){
 	defer sqlDB.Close()
 	logger.Info("database connection pool established")
 
-	var userCache cache.Store[string] = cache.NoopStore[string]{}
+	var userCache cache.Store[domain.User] = cache.NoopStore[domain.User]{}
+	if cfg.Redis.Enabled {
+		rdb := cache.NewClient(cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB)
+		defer rdb.Close()
+		userCache = cache.NewRedisStore[domain.User](rdb, "user", time.Minute)
+		logger.Info("redis cache enabled")
+	}
+
+	rateLimiter := ratelimiter.NewFixedWindow(cfg.RateLimit.RequestsPerWindow, cfg.RateLimit.Window)
+
+	
 
 
 

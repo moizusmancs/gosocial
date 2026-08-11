@@ -1,4 +1,4 @@
-module github.com/moizusmancs/social
+module github.com/moizusmancs/gosocial
 
 go 1.25.0
 
